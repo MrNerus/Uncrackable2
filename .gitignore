@@ -1,0 +1,99 @@
+# ===============================
+# Git
+# ===============================
+.git/
+
+# ===============================
+# IDE / Editor settings
+# ===============================
+.vs/
+.vscode/
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# ===============================
+# AI / tooling / analysis artifacts
+# ===============================
+ProjectEvaluation/
+DesignTimeBuild/
+FileContentIndex/
+*.dtbcache.*
+*.vsidx
+*.futdcache.*
+DocumentLayout.json
+DocumentLayout.backup.json
+
+# ===============================
+# Build outputs
+# ===============================
+bin/
+obj/
+Debug/
+Release/
+**/bin/
+**/obj/
+**/Debug/
+**/Release/
+
+# ===============================
+# .NET generated files
+# ===============================
+project.assets.json
+project.nuget.cache
+project.packagespec.json
+*.nuget.dgspec.json
+*.nuget.g.props
+*.nuget.g.targets
+rider.project.restore.info
+*.AssemblyInfo.cs
+*.AssemblyInfoInputs.cache
+*.assets.cache
+*.FileListAbsolute.txt
+*.GeneratedMSBuildEditorConfig.editorconfig
+*.GlobalUsings.g.cs
+*.genruntimeconfig.cache
+*.Up2Date
+*.cache
+
+# ===============================
+# Compiled binaries
+# ===============================
+*.dll
+*.exe
+*.pdb
+*.deps.json
+*.runtimeconfig.json
+apphost.exe
+
+# ===============================
+# Logs / temp
+# ===============================
+*.log
+*.tmp
+*.temp
+
+# ===============================
+# OS
+# ===============================
+Thumbs.db
+.DS_Store
+
+# ===============================
+# Configuration / secrets
+# ===============================
+appsettings.*.json
+!appsettings.json
+
+# ===============================
+# Optional: keep solution, projects, source
+# ===============================
+!*.sln
+!*.slnx
+!*.csproj
+!*.cs
+!README.md
+!Docs/

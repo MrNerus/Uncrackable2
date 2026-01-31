@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Uncrackable2/Uncrackable2.csproj" />
+  <Project Path="Uncrackable2Data/Uncrackable2Data.csproj" />
+  <Project Path="Uncrackable2UI/Uncrackable2UI.csproj" />
+</Solution>
