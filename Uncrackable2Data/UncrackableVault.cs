@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Configuration;
+using Uncrackable2.Services;
 using Uncrackable2Data.Repositories;
-using Uncrackable2Data.Services;
 
 namespace Uncrackable2Data;
 
@@ -23,42 +23,45 @@ public class UncrackableVault
     public UncrackableVault(string dbPath, IConfiguration? configuration = null)
     {
         _dbPath = dbPath;
-        if (configuration == null)
-        {
-            var builder = new ConfigurationBuilder()
-                .SetBasePath(Directory.GetCurrentDirectory())
-                .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true);
-            _configuration = builder.Build();
-        }
-        else
+
+        if (configuration != null)
         {
             _configuration = configuration;
+            return;
         }
+
+        var environment =
+            Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT")
+            ?? Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
+            ?? "Production";
+
+        var builder = new ConfigurationBuilder()
+            .SetBasePath(Directory.GetCurrentDirectory())
+            .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
+            .AddJsonFile($"appsettings.{environment}.json", optional: true, reloadOnChange: true);
+
+        _configuration = builder.Build();
     }
 
     public void Unlock(string masterPassword)
     {
-        string? envVarName = _configuration["Security:DeviceKeyEnvVar"] ?? "UNCRACKABLE2_DEVICE_KEY";
-        string? defaultSalt = _configuration["Security:DefaultSalt"] ?? "UNCRACKABLE2_DEFAULT_SALT";
+        string? deviceKey = _configuration["Security:DeviceKey"];
 
-        string derivedKey = KeyDerivationService.DeriveKey(masterPassword, envVarName, defaultSalt);
+        if (string.IsNullOrEmpty(deviceKey))
+        {
+            throw new Exception("DeviceKey not found in configuration");
+        }
+
+        string derivedKey = CryptoService.DeriveKey(masterPassword, deviceKey);
         
         var initializer = new DatabaseInitializer(_dbPath, derivedKey);
         
-        // Setup repositories
         var siteRepo = new SiteRepository(initializer.ConnectionString, derivedKey);
         var accountRepo = new AccountRepository(initializer.ConnectionString, derivedKey);
         
-        // Assign
         Initializer = initializer;
         Sites = siteRepo;
         Accounts = accountRepo;
         
-        // Optionally run Initialize to ensure DB is ready (or valid key check?)
-        // If key is wrong, this might succeed until we query?
-        // SQLCipher usually doesn't fail on Open() with wrong password, but on first operation.
-        // Let's try to run a simple check logic?
-        // For now, Unlock just sets up the objects. 
-        // Caller can call Initializer.Initialize() to spin up tables.
     }
 }

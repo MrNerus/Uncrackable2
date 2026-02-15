@@ -50,7 +50,7 @@ public class SiteRepository
     public IEnumerable<Site> GetAll()
     {
         using var connection = new SqliteConnection(_connectionString);
-        return connection.Query<Site>("SELECT * FROM Sites");
+        return connection.Query<Site>("SELECT site_id SiteId, site_name SiteName, site_url SiteUrl, notes_encrypted NotesEncrypted, created_at CreatedAt, last_modified LastModified FROM Sites");
     }
     
     public Site? GetById(long id)

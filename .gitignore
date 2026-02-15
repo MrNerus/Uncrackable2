@@ -89,6 +89,12 @@ appsettings.*.json
 !appsettings.json
 
 # ===============================
+# Database
+# ===============================
+uncrackable.db
+**/uncrackable.db
+
+# ===============================
 # Optional: keep solution, projects, source
 # ===============================
 !*.sln

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 
 namespace Uncrackable2.Services;
 
@@ -143,5 +144,24 @@ public class CryptoService
         using var sr = new StreamReader(cs);
         
         return sr.ReadToEnd();
+    }
+
+    public static string DeriveKey(string key, string salt)
+    {
+        byte[] saltBytes = Encoding.UTF8.GetBytes(salt);
+        using (var sha = SHA256.Create())
+        {
+            saltBytes = sha.ComputeHash(saltBytes);
+        }
+
+        byte[] finalKeyBytes = Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(key),
+            saltBytes,
+            100_000,
+            HashAlgorithmName.SHA256,
+            32
+        );
+
+        return Convert.ToBase64String(finalKeyBytes);
     }
 }

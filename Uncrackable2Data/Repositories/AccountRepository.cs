@@ -42,7 +42,7 @@ public class AccountRepository
     public IEnumerable<Account> GetBySiteId(long siteId)
     {
         using var connection = new SqliteConnection(_connectionString);
-        return connection.Query<Account>("SELECT * FROM Accounts WHERE site_id = @SiteId", new { SiteId = siteId });
+        return connection.Query<Account>("SELECT account_id AccountId, site_id SiteId, username Username, display_name DisplayName, totp_secret_encrypted TotpSecretEncrypted, totp_url_encrypted TotpUrlEncrypted, is_active IsActive, created_at CreatedAt, last_modified LastModified FROM Accounts WHERE site_id = @SiteId", new { SiteId = siteId });
     }
     
     public string DecryptTotpSecret(Account account)
