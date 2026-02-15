@@ -16,13 +16,14 @@ public class AccountRepository
         _fieldEncryptionPassword = fieldEncryptionPassword;
     }
 
-    public long CreateAccount(long siteId, string username, string? displayName, string? plainTotpSecret, string? plainTotpUrl, bool isActive = true)
+    public long CreateAccount(long siteId, string username, string? displayName, string? plainPassword, string? plainTotpSecret, string? plainTotpUrl, bool isActive = true)
     {
         var account = new Account
         {
             SiteId = siteId,
             Username = username,
             DisplayName = displayName,
+            PasswordEncrypted = CryptoService.AesEncrypt(plainPassword ?? "", _fieldEncryptionPassword),
             TotpSecretEncrypted = CryptoService.AesEncrypt(plainTotpSecret ?? "", _fieldEncryptionPassword),
             TotpUrlEncrypted = CryptoService.AesEncrypt(plainTotpUrl ?? "", _fieldEncryptionPassword),
             IsActive = isActive,
@@ -32,8 +33,8 @@ public class AccountRepository
 
         using var connection = new SqliteConnection(_connectionString);
         var sql = @"
-            INSERT INTO Accounts (site_id, username, display_name, totp_secret_encrypted, totp_url_encrypted, is_active, created_at, last_modified)
-            VALUES (@SiteId, @Username, @DisplayName, @TotpSecretEncrypted, @TotpUrlEncrypted, @IsActive, @CreatedAt, @LastModified);
+            INSERT INTO Accounts (site_id, username, display_name, password_encrypted, totp_secret_encrypted, totp_url_encrypted, is_active, created_at, last_modified)
+            VALUES (@SiteId, @Username, @DisplayName, @PasswordEncrypted, @TotpSecretEncrypted, @TotpUrlEncrypted, @IsActive, @CreatedAt, @LastModified);
             SELECT last_insert_rowid();
         ";
         return connection.ExecuteScalar<long>(sql, account);
@@ -42,7 +43,12 @@ public class AccountRepository
     public IEnumerable<Account> GetBySiteId(long siteId)
     {
         using var connection = new SqliteConnection(_connectionString);
-        return connection.Query<Account>("SELECT account_id AccountId, site_id SiteId, username Username, display_name DisplayName, totp_secret_encrypted TotpSecretEncrypted, totp_url_encrypted TotpUrlEncrypted, is_active IsActive, created_at CreatedAt, last_modified LastModified FROM Accounts WHERE site_id = @SiteId", new { SiteId = siteId });
+        return connection.Query<Account>("SELECT account_id AccountId, site_id SiteId, username Username, display_name DisplayName, password_encrypted PasswordEncrypted, totp_secret_encrypted TotpSecretEncrypted, totp_url_encrypted TotpUrlEncrypted, is_active IsActive, created_at CreatedAt, last_modified LastModified FROM Accounts WHERE site_id = @SiteId", new { SiteId = siteId });
+    }
+    
+    public string DecryptPassword(Account account)
+    {
+         return CryptoService.AesDecrypt(account.PasswordEncrypted ?? "", _fieldEncryptionPassword);
     }
     
     public string DecryptTotpSecret(Account account)

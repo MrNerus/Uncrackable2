@@ -6,6 +6,7 @@ public class Account
     public long SiteId { get; set; }
     public string Username { get; set; } = string.Empty;
     public string? DisplayName { get; set; }
+    public string? PasswordEncrypted { get; set; }
     public string? TotpSecretEncrypted { get; set; }
     public string? TotpUrlEncrypted { get; set; }
     public bool IsActive { get; set; } = true;

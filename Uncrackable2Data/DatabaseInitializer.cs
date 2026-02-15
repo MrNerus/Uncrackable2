@@ -53,6 +53,7 @@ public class DatabaseInitializer
                 site_id INTEGER NOT NULL,
                 username TEXT NOT NULL,
                 display_name TEXT,
+                password_encrypted BLOB,
                 totp_secret_encrypted BLOB,
                 totp_url_encrypted BLOB,
                 is_active BOOLEAN DEFAULT 1,
@@ -68,6 +69,7 @@ public class DatabaseInitializer
                 site_id INTEGER NOT NULL,
                 username TEXT NOT NULL,
                 display_name TEXT,
+                password_encrypted BLOB,
                 totp_secret_encrypted BLOB, 
                 totp_url_encrypted BLOB,
                 is_active BOOLEAN DEFAULT 1,
@@ -82,6 +84,20 @@ public class DatabaseInitializer
         connection.Execute(createSitesLogTable);
         connection.Execute(createAccountsTable);
         connection.Execute(createAccountsLogTable);
+        
+        // Migration: Check if password_encrypted exists in Accounts, if not add it.
+        // Simple check: PRAGMA table_info(Accounts)
+        var columns = connection.Query<string>("SELECT name FROM pragma_table_info('Accounts')");
+        if (!columns.Contains("password_encrypted"))
+        {
+            connection.Execute("ALTER TABLE Accounts ADD COLUMN password_encrypted BLOB");
+        }
+        
+        var logColumns = connection.Query<string>("SELECT name FROM pragma_table_info('AccountsLog')");
+        if (!logColumns.Contains("password_encrypted"))
+        {
+            connection.Execute("ALTER TABLE AccountsLog ADD COLUMN password_encrypted BLOB");
+        }
     }
     
     public string ConnectionString => _connectionString;

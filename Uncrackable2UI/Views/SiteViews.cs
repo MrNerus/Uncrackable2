@@ -23,48 +23,82 @@ public class SiteViews
                 return;
             }
 
-            var table = new Table();
-            table.AddColumn("ID");
-            table.AddColumn("Name");
-            table.AddColumn("URL");
-            table.AddColumn("Last Modified");
+            // Calculate widths
+            int idWidth = sites.Max(s => s.SiteId.ToString().Length);
+            int nameWidth = Math.Max(sites.Max(s => s.SiteName.Length), 4); // "Name".Length
+            int urlWidth = Math.Max(sites.Max(s => (s.SiteUrl ?? "").Length), 3); // "URL".Length
+            
+            // Limit widths to avoid wrapping too aggressively if really long
+            nameWidth = Math.Min(nameWidth, 30);
+            urlWidth = Math.Min(urlWidth, 40);
 
-            foreach (var site in sites)
-            {
-                table.AddRow(
-                    site.SiteId.ToString(), 
-                    site.SiteName, 
-                    site.SiteUrl ?? "", 
-                    site.LastModified.ToLocalTime().ToString("g"));
-            }
-
-            AnsiConsole.Write(table);
+            // Header for context (since SelectionPrompt doesn't have sticky headers)
+            var headerFormat = $"{{0,-{idWidth}}}  {{1,-{nameWidth}}}  {{2,-{urlWidth}}}  {{3}}";
+            AnsiConsole.MarkupLine($"[grey]{string.Format(headerFormat, "ID", "Name", "URL", "Last Modified")}[/]");
             AnsiConsole.WriteLine();
 
-            // Interactive Selector
-            var choices = sites.Select(s => $"{s.SiteId}: {s.SiteName}").ToList();
-            choices.Add("Back");
+            // Create selectable options
+            var options = new List<SiteOption>();
+            foreach (var site in sites)
+            {
+                options.Add(new SiteOption(site, idWidth, nameWidth, urlWidth));
+            }
 
-            var selection = AnsiConsole.Prompt(
-                new SelectionPrompt<string>()
-                    .Title("Select a site to view details:")
-                    .PageSize(15)
-                    .AddChoices(choices));
+            var prompt = new SelectionPrompt<SiteOption>()
+                .Title("Select a site to view details:")
+                .PageSize(15)
+                .AddChoices(options);
+            
+            // Add a special "Back" option
+            var backOption = new SiteOption(null, 0, 0, 0) { IsBack = true };
+            prompt.AddChoice(backOption);
 
-            if (selection == "Back")
+            var selection = AnsiConsole.Prompt(prompt);
+
+            if (selection.IsBack)
                 return;
 
-            // Extract ID
-            var idPart = selection.Split(':')[0];
-            if (long.TryParse(idPart, out var siteId))
+            if (selection.Site != null)
             {
-                var selectedSite = sites.FirstOrDefault(s => s.SiteId == siteId);
-                if (selectedSite != null)
-                {
-                    ShowDetails(selectedSite);
-                }
+                ShowDetails(selection.Site);
             }
         }
+    }
+
+    private class SiteOption
+    {
+        public Site? Site { get; }
+        public bool IsBack { get; init; }
+        
+        private readonly string _display;
+
+        public SiteOption(Site? site, int idW, int nameW, int urlW)
+        {
+            Site = site;
+            if (site != null)
+            {
+                // Format: ID  Name  URL  LastMod
+                // Truncate if necessary to fit the fixed widths we chose
+                string id = site.SiteId.ToString().PadRight(idW);
+                string name = Truncate(site.SiteName, nameW).PadRight(nameW);
+                string url = Truncate(site.SiteUrl ?? "", urlW).PadRight(urlW);
+                string mod = site.LastModified.ToLocalTime().ToString("g");
+
+                _display = $"{id}  {name}  {url}  {mod}";
+            }
+            else
+            {
+                _display = "Back";
+            }
+        }
+
+        private static string Truncate(string s, int max)
+        {
+            if (s.Length <= max) return s;
+            return s.Substring(0, max - 3) + "...";
+        }
+
+        public override string ToString() => _display;
     }
 
     public static void ShowCreate()
@@ -123,41 +157,92 @@ public class SiteViews
             AnsiConsole.MarkupLine("[bold]Accounts[/]");
             var accounts = VaultContext.CurrentVault!.Accounts!.GetBySiteId(site.SiteId).ToList();
 
-            if (accounts.Any())
-            {
-                var acctTable = new Table();
-                acctTable.AddColumn("User");
-                acctTable.AddColumn("Display");
-                acctTable.AddColumn("Added");
-                
-                foreach (var acc in accounts)
-                {
-                    acctTable.AddRow(
-                        acc.Username, 
-                        acc.DisplayName ?? "", 
-                        acc.CreatedAt.ToLocalTime().ToString("d"));
-                }
-                AnsiConsole.Write(acctTable);
-            }
-            else
+            if (!accounts.Any())
             {
                 AnsiConsole.MarkupLine("[gray]No accounts linked.[/]");
+                AnsiConsole.WriteLine();
+            }
+
+            // Interactive Account Selector
+            // Calculate widths for account columns
+            int userWidth = accounts.Any() ? Math.Max(accounts.Max(a => a.Username.Length), 8) : 8; // "Username"
+            int dispWidth = accounts.Any() ? Math.Max(accounts.Max(a => (a.DisplayName ?? "").Length), 7) : 7; // "Display"
+            
+            // Limit widths
+            userWidth = Math.Min(userWidth, 30);
+            dispWidth = Math.Min(dispWidth, 30);
+
+            if (accounts.Any())
+            {
+                var acctHeaderFormat = $"{{0,-{userWidth}}}  {{1,-{dispWidth}}}  {{2}}";
+                AnsiConsole.MarkupLine($"[grey]{string.Format(acctHeaderFormat, "Username", "Display", "Added")}[/]");
             }
             AnsiConsole.WriteLine();
 
-            // Actions
-            var action = AnsiConsole.Prompt(
-                new SelectionPrompt<string>()
-                    .Title("Actions:")
-                    .AddChoices(new[] { "Add Account", "Back" }));
+            var acctOptions = new List<AccountOption>();
+            foreach (var acc in accounts)
+            {
+                acctOptions.Add(new AccountOption(acc, userWidth, dispWidth));
+            }
 
-            if (action == "Back") return;
+            var acctPrompt = new SelectionPrompt<AccountOption>()
+                .Title("Select an account to view details or choose an action:")
+                .PageSize(10)
+                .AddChoices(acctOptions);
 
-            if (action == "Add Account")
+            // Add Actions
+            var addOption = new AccountOption("Add New Account") { IsAction = true };
+            var backOption = new AccountOption("Back") { IsAction = true, IsBack = true };
+            
+            acctPrompt.AddChoice(addOption);
+            acctPrompt.AddChoice(backOption);
+
+            var selection = AnsiConsole.Prompt(acctPrompt);
+
+            if (selection.IsBack) return;
+
+            if (selection.IsAction && selection.Label == "Add New Account")
             {
                 AccountViews.ShowCreate(site.SiteId);
-                // Reload site info might be good if we track count, but here we just re-loop
+                // Loop will refresh list
+            }
+            else if (selection.Account != null)
+            {
+                AccountViews.ShowDetails(selection.Account);
             }
         }
+    }
+
+    private class AccountOption
+    {
+        public Account? Account { get; }
+        public bool IsAction { get; init; }
+        public bool IsBack { get; init; }
+        public string? Label { get; }
+        
+        private readonly string _display;
+
+        public AccountOption(Account account, int userW, int dispW)
+        {
+            Account = account;
+            string user = Truncate(account.Username, userW).PadRight(userW);
+            string disp = Truncate(account.DisplayName ?? "", dispW).PadRight(dispW);
+            string date = account.CreatedAt.ToLocalTime().ToString("d");
+            _display = $"{user}  {disp}  {date}";
+        }
+
+        public AccountOption(string label)
+        {
+            Label = label;
+            _display = label;
+        }
+
+        private static string Truncate(string s, int max)
+        {
+            if (s.Length <= max) return s;
+            return s.Substring(0, max - 3) + "...";
+        }
+
+        public override string ToString() => _display;
     }
 }
